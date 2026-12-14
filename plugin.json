@@ -8,15 +8,15 @@
     "ja": "Tailscale Taildrop"
   },
   "description": {
-    "en": "Send and receive files across your Tailnet via embedded Tailscale Taildrop without requiring the desktop Tailscale client.",
-    "zh": "通过内嵌 Tailscale Taildrop 在 Tailnet 设备间收发文件，无需安装桌面版 Tailscale 客户端。",
-    "zh-Hant": "透過內嵌 Tailscale Taildrop 在 Tailnet 裝置間傳送與接收檔案，無需安裝桌面版 Tailscale 用戶端。",
-    "ja": "デスクトップ版 Tailscale クライアントなしで、組み込み Tailscale Taildrop 経由で Tailnet デバイスとファイルを送受信します。"
+    "en": "Send and receive files across your Tailnet via embedded Tailscale Taildrop with main-panel bar & tray sign-in controls (requires NekoDrop 3.2.0+).",
+    "zh": "通过内嵌 Tailscale Taildrop 在 Tailnet 设备间收发文件，支持主面板交互条与托盘菜单一键登录（需要 NekoDrop 3.2.0 及以上）。",
+    "zh-Hant": "透過內嵌 Tailscale Taildrop 在 Tailnet 裝置間傳送與接收檔案，支援主面板操作列與系統匣登入（需要 NekoDrop 3.2.0 及以上）。",
+    "ja": "組み込み Tailscale Taildrop 経由で Tailnet デバイスと送受信します（NekoDrop 3.2.0 以降が必要）。"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "kind": "integration",
   "category": "integration",
-  "minNekodrop": "3.0.0",
+  "minNekodrop": "3.2.0",
   "entry": {
     "type": "exe",
     "program": "nekodrop-taildrop.exe"
@@ -28,7 +28,9 @@
     "notify",
     "dialog",
     "open-url",
-    "network-events"
+    "network-events",
+    "ui-bar",
+    "ui-menu"
   ],
   "capabilities": [
     "dynamic-network"

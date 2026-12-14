@@ -281,6 +281,29 @@ func (h *testHarness) sendCmd(t *testing.T, v any) {
 
 func (h *testHarness) nextEvent(t *testing.T, timeout time.Duration) map[string]any {
 	t.Helper()
+	deadline := time.After(timeout)
+	for {
+		select {
+		case ev, ok := <-h.events:
+			if !ok {
+				t.Fatal("stdout closed unexpectedly")
+			}
+			if call, _ := ev["call"].(string); call == "set_bar" || call == "set_menu" {
+				if seq, ok := ev["seq"].(float64); ok {
+					h.sendCmd(t, map[string]any{"do": "reply", "seq": int64(seq), "ok": true})
+				}
+				continue
+			}
+			return ev
+		case <-deadline:
+			t.Fatalf("timed out waiting for stdout event")
+			return nil
+		}
+	}
+}
+
+func (h *testHarness) nextRawEvent(t *testing.T, timeout time.Duration) map[string]any {
+	t.Helper()
 	select {
 	case ev, ok := <-h.events:
 		if !ok {
@@ -373,11 +396,23 @@ func TestAuthDialogDeduplicationAndOpenURL(t *testing.T) {
 		"button": nil,
 	})
 
-	select {
-	case extra := <-h.events:
-		t.Fatalf("unexpected extra event after closed dialog: %v", extra)
-	case <-time.After(150 * time.Millisecond):
+	// Wait briefly ensuring no second dialog fires (ignoring set_bar/set_menu UI updates).
+	deadline := time.After(150 * time.Millisecond)
+	for {
+		select {
+		case extra := <-h.events:
+			if call, _ := extra["call"].(string); call == "set_bar" || call == "set_menu" {
+				if s, ok := extra["seq"].(float64); ok {
+					h.sendCmd(t, map[string]any{"do": "reply", "seq": int64(s), "ok": true})
+				}
+				continue
+			}
+			t.Fatalf("unexpected extra event after closed dialog: %v", extra)
+		case <-deadline:
+			goto afterClosedWait
+		}
 	}
+afterClosedWait:
 
 	// Running resets lastPromptedAuthURL, allowing a new auth prompt later.
 	running := ipn.Running

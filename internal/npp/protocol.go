@@ -20,6 +20,7 @@ type HostCommand struct {
 	Address string         `json:"address,omitempty"`
 	Prefix  int            `json:"prefix,omitempty"`
 	ID      string         `json:"id,omitempty"`
+	Source  string         `json:"source,omitempty"`
 	Peer    string         `json:"peer,omitempty"`
 	Files   []string       `json:"files,omitempty"`
 	URLs    []string       `json:"urls,omitempty"`
@@ -44,6 +45,36 @@ type DialogInput struct {
 	Label     string `json:"label"`
 	Value     string `json:"value,omitempty"`
 	MaxLength int    `json:"maxLength,omitempty"`
+}
+
+// BarAction describes one button in a `set_bar` call.
+type BarAction struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Primary bool   `json:"primary,omitempty"`
+	Enabled *bool  `json:"enabled,omitempty"`
+}
+
+// BarRequest configures a `set_bar` call (permission `ui-bar`).
+type BarRequest struct {
+	Visible bool        `json:"visible"`
+	Text    string      `json:"text,omitempty"`
+	Tone    string      `json:"tone,omitempty"`
+	Actions []BarAction `json:"actions,omitempty"`
+}
+
+// MenuItem describes one entry in a `set_menu` call (permission `ui-menu`).
+type MenuItem struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Checked bool   `json:"checked,omitempty"`
+	Enabled *bool  `json:"enabled,omitempty"`
+}
+
+// MenuRequest configures a `set_menu` call.
+type MenuRequest struct {
+	Tray []MenuItem `json:"tray,omitempty"`
+	Peer []MenuItem `json:"peer,omitempty"`
 }
 
 // DialogRequest configures a `show_dialog` RPC call.
@@ -294,6 +325,58 @@ func IsIgnorableNotifyError(errMsg string) bool {
 	return errMsg == "too often" ||
 		strings.HasPrefix(errMsg, "permission: notify") ||
 		strings.HasPrefix(errMsg, "not shown:")
+}
+
+// SetBar sends a `set_bar` call (best-effort, non-fatal if permission is denied).
+func (b *Bridge) SetBar(ctx context.Context, req BarRequest) error {
+	rep, err := b.call(ctx, func(seq int64) any {
+		return struct {
+			Call    string      `json:"call"`
+			Seq     int64       `json:"seq"`
+			Visible bool        `json:"visible"`
+			Text    string      `json:"text,omitempty"`
+			Tone    string      `json:"tone,omitempty"`
+			Actions []BarAction `json:"actions,omitempty"`
+		}{
+			Call:    "set_bar",
+			Seq:     seq,
+			Visible: req.Visible,
+			Text:    truncateRunes(b.logger.Redact(req.Text), 80),
+			Tone:    req.Tone,
+			Actions: req.Actions,
+		}
+	})
+	if err != nil {
+		return err
+	}
+	if !rep.Ok && !strings.HasPrefix(rep.Error, "permission:") {
+		return errors.New(rep.Error)
+	}
+	return nil
+}
+
+// SetMenu sends a `set_menu` call (best-effort, non-fatal if permission is denied).
+func (b *Bridge) SetMenu(ctx context.Context, req MenuRequest) error {
+	rep, err := b.call(ctx, func(seq int64) any {
+		return struct {
+			Call string     `json:"call"`
+			Seq  int64      `json:"seq"`
+			Tray []MenuItem `json:"tray,omitempty"`
+			Peer []MenuItem `json:"peer,omitempty"`
+		}{
+			Call: "set_menu",
+			Seq:  seq,
+			Tray: req.Tray,
+			Peer: req.Peer,
+		}
+	})
+	if err != nil {
+		return err
+	}
+	if !rep.Ok && !strings.HasPrefix(rep.Error, "permission:") {
+		return errors.New(rep.Error)
+	}
+	return nil
 }
 
 // OpenURL sends an `open_url` call.

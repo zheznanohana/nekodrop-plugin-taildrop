@@ -66,6 +66,8 @@ type Service struct {
 
 	authMu              sync.Mutex
 	lastPromptedAuthURL string
+	currentAuthURL      string
+	backendState        string
 
 	peersMu      sync.Mutex
 	emittedPeers map[string]peerSnapshot
@@ -146,6 +148,9 @@ func (s *Service) HandleCommand(cmd npp.HostCommand) {
 	case "cancel":
 		s.handleCancel(cmd.ID)
 
+	case "ui_action":
+		go s.handleUIAction(cmd.Source, cmd.ID, cmd.Peer)
+
 	case "quit":
 		s.Shutdown()
 
@@ -222,6 +227,8 @@ func (s *Service) startNode(cfg Config) {
 	}
 
 	s.clearEmittedPeers()
+	s.setUIState("Starting", "")
+	go s.publishUI()
 
 	go s.runNodeGeneration(gen, nodeCtx, cfg, optsCopy, prevDone, readyCh, doneCh)
 }
@@ -261,6 +268,8 @@ func (s *Service) runNodeGeneration(gen uint64, nodeCtx context.Context, cfg Con
 	}
 	if err != nil {
 		s.logger.Printf("taildrop node failed to start: %v", err)
+		s.setUIState("Error", "")
+		go s.publishUI()
 		return
 	}
 
@@ -329,7 +338,178 @@ func (s *Service) awaitClient(ctx context.Context) (TailnetClient, Config, error
 func (s *Service) resetAuthPrompt() {
 	s.authMu.Lock()
 	s.lastPromptedAuthURL = ""
+	s.currentAuthURL = ""
 	s.authMu.Unlock()
+}
+
+func (s *Service) setUIState(backendState, authURL string) {
+	s.authMu.Lock()
+	if backendState != "" {
+		s.backendState = backendState
+	}
+	if authURL != "" {
+		s.currentAuthURL = authURL
+	} else if backendState == "Running" {
+		s.currentAuthURL = ""
+	}
+	s.authMu.Unlock()
+}
+
+func (s *Service) publishUI() {
+	ctx := s.rootCtx
+	if ctx == nil || ctx.Err() != nil {
+		return
+	}
+	callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+
+	s.authMu.Lock()
+	state := s.backendState
+	authURL := s.currentAuthURL
+	s.authMu.Unlock()
+
+	s.peersMu.Lock()
+	peerCount := len(s.emittedPeers)
+	s.peersMu.Unlock()
+
+	var bar npp.BarRequest
+	var menu npp.MenuRequest
+	menu.Peer = []npp.MenuItem{
+		{ID: "peer_info", Label: "Tailnet node details"},
+	}
+
+	switch {
+	case state == "Running":
+		text := fmt.Sprintf("Connected (%d peer(s))", peerCount)
+		if peerCount == 0 {
+			text = "Connected (no online peers)"
+		}
+		bar = npp.BarRequest{
+			Visible: true,
+			Text:    text,
+			Tone:    "ok",
+			Actions: []npp.BarAction{
+				{ID: "refresh", Label: "Refresh"},
+				{ID: "status", Label: "Status"},
+			},
+		}
+		menu.Tray = []npp.MenuItem{
+			{ID: "refresh", Label: "Refresh Tailnet peers"},
+			{ID: "status", Label: "Tailnet status", Checked: true},
+		}
+	case state == "NeedsLogin" || authURL != "":
+		bar = npp.BarRequest{
+			Visible: true,
+			Text:    "Sign in to join Tailnet",
+			Tone:    "warn",
+			Actions: []npp.BarAction{
+				{ID: "login", Label: "Sign in", Primary: true},
+				{ID: "status", Label: "Status"},
+			},
+		}
+		menu.Tray = []npp.MenuItem{
+			{ID: "login", Label: "Sign in to Tailscale…"},
+			{ID: "status", Label: "Tailnet status"},
+		}
+	case state == "Error":
+		bar = npp.BarRequest{
+			Visible: true,
+			Text:    "Tailnet connection error",
+			Tone:    "error",
+			Actions: []npp.BarAction{
+				{ID: "status", Label: "Details"},
+				{ID: "refresh", Label: "Retry"},
+			},
+		}
+		menu.Tray = []npp.MenuItem{
+			{ID: "status", Label: "Tailnet status"},
+			{ID: "refresh", Label: "Retry connection"},
+		}
+	default:
+		bar = npp.BarRequest{
+			Visible: true,
+			Text:    "Connecting to Tailnet…",
+			Tone:    "neutral",
+			Actions: []npp.BarAction{
+				{ID: "status", Label: "Status"},
+			},
+		}
+		menu.Tray = []npp.MenuItem{
+			{ID: "status", Label: "Tailnet status"},
+		}
+	}
+
+	_ = s.bridge.SetBar(callCtx, bar)
+	_ = s.bridge.SetMenu(callCtx, menu)
+}
+
+func (s *Service) handleUIAction(source, id, peer string) {
+	ctx := s.rootCtx
+	if ctx == nil || ctx.Err() != nil {
+		return
+	}
+	switch id {
+	case "login":
+		s.authMu.Lock()
+		authURL := s.currentAuthURL
+		s.authMu.Unlock()
+		if authURL != "" {
+			s.promptInteractiveLogin(ctx, authURL)
+			return
+		}
+		_, _ = s.bridge.ShowDialog(ctx, npp.DialogRequest{
+			Title:   "Tailscale Sign-in",
+			Text:    "Waiting for Tailscale login URL, or enter a tskey-auth-... key in Settings -> Plugins -> Tailscale Taildrop.",
+			Buttons: []string{"OK"},
+		})
+	case "refresh":
+		s.triggerPeerRefresh()
+		s.publishUI()
+	case "status":
+		s.authMu.Lock()
+		state := s.backendState
+		hasAuthURL := s.currentAuthURL != ""
+		s.authMu.Unlock()
+		s.mu.Lock()
+		cfg := s.cfg
+		startErr := s.startErr
+		s.mu.Unlock()
+		s.peersMu.Lock()
+		peerCount := len(s.emittedPeers)
+		s.peersMu.Unlock()
+		if state == "" {
+			state = "Starting"
+		}
+		lines := []string{
+			fmt.Sprintf("State: %s", state),
+			fmt.Sprintf("Visible Taildrop peers: %d", peerCount),
+		}
+		if cfg.ControlURL != "" {
+			lines = append(lines, fmt.Sprintf("Control URL: %s", cfg.ControlURL))
+		}
+		if startErr != nil {
+			lines = append(lines, fmt.Sprintf("Error: %s", s.logger.Redact(startErr.Error())))
+		} else if hasAuthURL {
+			lines = append(lines, "Browser authorization is pending. Click Sign in to open the login link.")
+		}
+		_, _ = s.bridge.ShowDialog(ctx, npp.DialogRequest{
+			Title:   "Tailscale Taildrop Status",
+			Text:    strings.Join(lines, "\n"),
+			Buttons: []string{"OK"},
+		})
+	case "peer_info":
+		s.peersMu.Lock()
+		snap, ok := s.emittedPeers[peer]
+		s.peersMu.Unlock()
+		if !ok {
+			return
+		}
+		_, _ = s.bridge.ShowDialog(ctx, npp.DialogRequest{
+			Title:   snap.Name,
+			Text:    fmt.Sprintf("Model: %s\nNode ID: %s\nSource: %s", snap.Model, peer, source),
+			Buttons: []string{"OK"},
+		})
+	}
 }
 
 func (s *Service) claimAuthPrompt(url string) bool {
@@ -377,16 +557,22 @@ func (s *Service) watchIPNLoop(ctx context.Context, client TailnetClient, cfg Co
 			}
 
 			if n.State != nil {
+				s.setUIState(n.State.String(), "")
 				if *n.State == ipn.Running {
 					s.resetAuthPrompt()
 					s.triggerPeerRefresh()
 				}
+				go s.publishUI()
 			}
 
 			if n.BrowseToURL != nil && cfg.AuthKey == "" {
 				authURL := strings.TrimSpace(*n.BrowseToURL)
-				if authURL != "" && s.claimAuthPrompt(authURL) {
-					go s.promptInteractiveLogin(ctx, authURL)
+				if authURL != "" {
+					s.setUIState("NeedsLogin", authURL)
+					go s.publishUI()
+					if s.claimAuthPrompt(authURL) {
+						go s.promptInteractiveLogin(ctx, authURL)
+					}
 				}
 			}
 		}
@@ -504,10 +690,12 @@ func (s *Service) refreshPeers(ctx context.Context, client TailnetClient, cfg Co
 	s.peersMu.Lock()
 	defer s.peersMu.Unlock()
 
+	changed := false
 	for id := range s.emittedPeers {
 		if _, ok := next[id]; !ok {
 			delete(s.emittedPeers, id)
 			_ = s.bridge.EmitPeerGone(id)
+			changed = true
 		}
 	}
 	for id, snap := range next {
@@ -515,7 +703,11 @@ func (s *Service) refreshPeers(ctx context.Context, client TailnetClient, cfg Co
 		if !ok || prev != snap {
 			s.emittedPeers[id] = snap
 			_ = s.bridge.EmitPeer(id, snap.Name, snap.Model)
+			changed = true
 		}
+	}
+	if changed {
+		go s.publishUI()
 	}
 }
 

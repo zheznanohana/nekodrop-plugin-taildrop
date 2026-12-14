@@ -1,5 +1,7 @@
 # NekoDrop Tailscale Taildrop Plugin (`io.github.zheznanohana.taildrop`)
 
+> **Requirement / 版本要求**: Requires **NekoDrop 3.2.0 or later** (`minNekodrop: "3.2.0"`), using the `ui-bar` and `ui-menu` frontend extension APIs. / 需要 **NekoDrop 3.2.0 及以上版本**（使用 `ui-bar` 与 `ui-menu` 前端交互条及菜单接口）。
+
 A standalone native Windows `.exe` plugin (`api: 3`) for [NekoDrop](https://github.com/zheznanohana/nekodrop) that bridges [Tailscale Taildrop](https://tailscale.com/kb/1106/taildrop) using Tailscale's embedded [`tsnet`](https://pkg.go.dev/tailscale.com/tsnet) library (`tailscale.com/feature/taildrop`).
 
 ## Features
