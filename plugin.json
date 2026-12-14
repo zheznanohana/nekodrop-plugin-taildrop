@@ -1,0 +1,142 @@
+{
+  "api": 3,
+  "id": "io.github.zheznanohana.taildrop",
+  "name": {
+    "en": "Tailscale Taildrop",
+    "zh": "Tailscale Taildrop",
+    "zh-Hant": "Tailscale Taildrop",
+    "ja": "Tailscale Taildrop"
+  },
+  "description": {
+    "en": "Send and receive files across your Tailnet via embedded Tailscale Taildrop without requiring the desktop Tailscale client.",
+    "zh": "通过内嵌 Tailscale Taildrop 在 Tailnet 设备间收发文件，无需安装桌面版 Tailscale 客户端。",
+    "zh-Hant": "透過內嵌 Tailscale Taildrop 在 Tailnet 裝置間傳送與接收檔案，無需安裝桌面版 Tailscale 用戶端。",
+    "ja": "デスクトップ版 Tailscale クライアントなしで、組み込み Tailscale Taildrop 経由で Tailnet デバイスとファイルを送受信します。"
+  },
+  "version": "1.0.0",
+  "kind": "integration",
+  "category": "protocol",
+  "minNekodrop": "3.0.0",
+  "entry": {
+    "type": "exe",
+    "program": "nekodrop-taildrop.exe"
+  },
+  "permissions": [
+    "internet",
+    "send-files",
+    "receive-files",
+    "notify",
+    "dialog",
+    "open-url",
+    "network-events"
+  ],
+  "capabilities": [
+    "dynamic-network"
+  ],
+  "firewall": [],
+  "settings": [
+    {
+      "key": "hostname",
+      "type": "text",
+      "maxLength": 63,
+      "default": "",
+      "label": {
+        "en": "Node hostname",
+        "zh": "节点主机名",
+        "zh-Hant": "節點主機名稱",
+        "ja": "ノードホスト名"
+      },
+      "hint": {
+        "en": "Leave empty to use this PC's sanitized device name.",
+        "zh": "留空则使用本机设备名称（自动规范化为 RFC 1123 主机名）。",
+        "zh-Hant": "留空則使用本機裝置名稱（自動正規化為 RFC 1123 主機名稱）。",
+        "ja": "空欄の場合はこの PC のデバイス名を使用します。"
+      }
+    },
+    {
+      "key": "authKey",
+      "type": "secret",
+      "maxLength": 200,
+      "default": "",
+      "label": {
+        "en": "Tailscale Auth Key",
+        "zh": "Tailscale 授权密钥 (Auth Key)",
+        "zh-Hant": "Tailscale 授權金鑰 (Auth Key)",
+        "ja": "Tailscale Auth Key"
+      },
+      "hint": {
+        "en": "Optional tskey-auth-... key. Leave empty to sign in via browser or reuse existing tsnet state.",
+        "zh": "可选 tskey-auth-... 密钥。留空将使用浏览器登录或复用已保存的 tsnet 状态。",
+        "zh-Hant": "選填 tskey-auth-... 金鑰。留空將透過瀏覽器登入或沿用現有 tsnet 狀態。",
+        "ja": "任意の tskey-auth-... キー。空欄の場合はブラウザ認証または保存済み状態を使用します。"
+      }
+    },
+    {
+      "key": "controlUrl",
+      "type": "text",
+      "maxLength": 256,
+      "default": "",
+      "label": {
+        "en": "Control server URL",
+        "zh": "控制服务器 URL",
+        "zh-Hant": "控制伺服器 URL",
+        "ja": "コントロールサーバー URL"
+      },
+      "hint": {
+        "en": "Leave empty for official Tailscale; set custom URL for self-hosted Headscale.",
+        "zh": "留空使用官方 Tailscale；自建 Headscale 请填写服务器地址。",
+        "zh-Hant": "留空使用官方 Tailscale；自架 Headscale 請填入伺服器網址。",
+        "ja": "空欄で公式 Tailscale を使用。セルフホスト Headscale の場合は URL を指定してください。"
+      }
+    },
+    {
+      "key": "ephemeral",
+      "type": "switch",
+      "default": false,
+      "label": {
+        "en": "Ephemeral node",
+        "zh": "临时节点 (Ephemeral)",
+        "zh-Hant": "暫時節點 (Ephemeral)",
+        "ja": "エフェメラルノード"
+      },
+      "hint": {
+        "en": "Automatically remove this node from your Tailnet after it goes offline.",
+        "zh": "离线后自动从 Tailnet 中移除此节点。",
+        "zh-Hant": "離線後自動從 Tailnet 中移除此節點。",
+        "ja": "オフライン後に Tailnet からこのノードを自動削除します。"
+      }
+    },
+    {
+      "key": "showOffline",
+      "type": "switch",
+      "default": false,
+      "label": {
+        "en": "Show offline peers",
+        "zh": "显示离线设备",
+        "zh-Hant": "顯示離線裝置",
+        "ja": "オフラインのピアを表示"
+      },
+      "hint": {
+        "en": "Include offline Tailnet peers in the device list.",
+        "zh": "在设备列表中显示当前离线的 Tailnet 节点。",
+        "zh-Hant": "在裝置清單中顯示目前離線的 Tailnet 節點。",
+        "ja": "オフラインの Tailnet ピアもデバイス一覧に表示します。"
+      }
+    },
+    {
+      "key": "pollSeconds",
+      "type": "number",
+      "min": 2,
+      "max": 60,
+      "default": 5,
+      "label": {
+        "en": "Peer refresh interval (seconds)",
+        "zh": "设备列表刷新间隔（秒）",
+        "zh-Hant": "裝置清單重新整理間隔（秒）",
+        "ja": "ピア更新間隔（秒）"
+      }
+    }
+  ],
+  "publisher": "zheznanohana",
+  "homepage": "https://github.com/zheznanohana/nekodrop-plugin-taildrop"
+}

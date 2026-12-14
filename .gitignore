@@ -1,0 +1,8 @@
+*.exe
+*.nekoplugin
+*.test
+*.out
+coverage.txt
+build/
+dist/
+.tmp/
