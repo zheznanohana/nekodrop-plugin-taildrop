@@ -13,9 +13,9 @@
     "zh-Hant": "透過內嵌 Tailscale Taildrop 在 Tailnet 裝置間傳送與接收檔案，無需安裝桌面版 Tailscale 用戶端。",
     "ja": "デスクトップ版 Tailscale クライアントなしで、組み込み Tailscale Taildrop 経由で Tailnet デバイスとファイルを送受信します。"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "integration",
-  "category": "protocol",
+  "category": "integration",
   "minNekodrop": "3.0.0",
   "entry": {
     "type": "exe",
