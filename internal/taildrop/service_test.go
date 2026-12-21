@@ -1,6 +1,7 @@
 package taildrop
 
 import (
+	"fmt"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -449,6 +450,7 @@ afterClosedWait:
 
 func TestPeerDiscoverySendAndCancel(t *testing.T) {
 	mc := newMockClient()
+	mc.status.Self = &ipnstate.PeerStatus{ID: "self-node"}
 	k1 := key.NewNode().Public()
 	k2 := key.NewNode().Public()
 	mc.targets = []apitype.FileTarget{
@@ -474,7 +476,7 @@ func TestPeerDiscoverySendAndCancel(t *testing.T) {
 	})
 
 	ev := h.nextEvent(t, 5*time.Second)
-	if ev["event"] != "peer" || ev["id"] != "node-mac-1" || ev["name"] != "macbook" || ev["model"] != "Taildrop · macOS" {
+	if ev["presence"] != "online" || len(fmt.Sprint(ev["stableScope"])) != 64 || ev["event"] != "peer" || ev["id"] != "node-mac-1" || ev["name"] != "macbook" || ev["model"] != "Taildrop · macOS" {
 		t.Fatalf("unexpected peer event: %v", ev)
 	}
 

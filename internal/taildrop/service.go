@@ -2,6 +2,7 @@ package taildrop
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -21,8 +22,7 @@ import (
 )
 
 type peerSnapshot struct {
-	Name  string
-	Model string
+	Name, Model, Presence, Scope string
 }
 
 type incomingState int
@@ -638,6 +638,10 @@ func (s *Service) refreshPeers(ctx context.Context, client TailnetClient, cfg Co
 	}
 
 	status, _ := client.Status(ctx)
+	scope := ""
+	if status != nil && status.Self != nil && status.Self.ID != "" {
+		scope = fmt.Sprintf("%x", sha256.Sum256([]byte(status.Self.ID)))
+	}
 	next := make(map[string]peerSnapshot, len(targets))
 
 	for _, t := range targets {
@@ -661,6 +665,7 @@ func (s *Service) refreshPeers(ctx context.Context, client TailnetClient, cfg Co
 
 		if !hasOnline && t.Node.Online != nil {
 			online = *t.Node.Online
+			hasOnline = true
 		}
 		if !cfg.ShowOffline && !online {
 			continue
@@ -681,9 +686,19 @@ func (s *Service) refreshPeers(ctx context.Context, client TailnetClient, cfg Co
 		}
 
 		id := string(t.Node.StableID)
+		presence := "unknown"
+		if hasOnline {
+			if online {
+				presence = "online"
+			} else {
+				presence = "offline"
+			}
+		}
 		next[id] = peerSnapshot{
-			Name:  ShortPeerName(dnsName, hostName, id),
-			Model: formatModel(osName),
+			Presence: presence,
+			Scope:    scope,
+			Name:     ShortPeerName(dnsName, hostName, id),
+			Model:    formatModel(osName),
 		}
 	}
 
@@ -702,7 +717,7 @@ func (s *Service) refreshPeers(ctx context.Context, client TailnetClient, cfg Co
 		prev, ok := s.emittedPeers[id]
 		if !ok || prev != snap {
 			s.emittedPeers[id] = snap
-			_ = s.bridge.EmitPeer(id, snap.Name, snap.Model)
+			_ = s.bridge.EmitLinkedPeer(id, snap.Name, snap.Model, snap.Presence, snap.Scope)
 			changed = true
 		}
 	}
