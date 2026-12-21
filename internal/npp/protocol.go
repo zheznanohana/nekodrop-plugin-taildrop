@@ -130,6 +130,14 @@ func (b *Bridge) writeJSON(v any) error {
 }
 
 // EmitPeer emits a `peer` event.
+func (b *Bridge) EmitLinkedPeer(id, name, model, presence, scope string) error {
+	data := map[string]string{"event": "peer", "id": truncateRunes(id, 200), "name": name, "model": model, "presence": presence}
+	if scope != "" {
+		data["stableScope"] = scope
+	}
+	return b.writeJSON(data)
+}
+
 func (b *Bridge) EmitPeer(id, name, model string) error {
 	return b.writeJSON(struct {
 		Event string `json:"event"`
